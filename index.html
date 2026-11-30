@@ -365,13 +365,15 @@ async function loadData(){
     if(!res.ok) throw new Error("API error "+res.status);
     const data = await res.json();
 
-    // Filter: Q3 dueAmount == 0 for at least one Q3 entry, and Q3 demand > 0
+    // Filter: Q3 must have demand > 0, AND total dueAmount across ALL quarters = 0
     allStudents = (Array.isArray(data) ? data : []).filter(s=>{
-      const q3 = (s.dueDemand||[]).filter(d=>d.installment==="Quarter 3");
+      const dd = s.dueDemand||[];
+      const q3 = dd.filter(d=>d.installment==="Quarter 3");
       if(!q3.length) return false;
-      const due    = q3.reduce((a,d)=>a+(d.dueAmount||0),0);
-      const demand = q3.reduce((a,d)=>a+(d.demand||0),0);
-      return demand > 0 && due === 0;
+      const q3Demand = q3.reduce((a,d)=>a+(d.demand||0),0);
+      if(q3Demand === 0) return false;
+      const totalDue = dd.reduce((a,d)=>a+(d.dueAmount||0),0);
+      return totalDue === 0;
     }).map(s=>({
       name:       (s.name||"").trim(),
       regNo:      (s.regNo||"").trim(),
