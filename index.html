@@ -259,7 +259,7 @@ const PAYLOAD = {
   uptoDate: Date.now()
 };
 
-let token = "";
+let token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjpbXSwicXVhbGlmaWNhdGlvbnMiOltdLCJ3b3JrRXhwZXJpZW5jZSI6W10sIm1vYmlsZSI6IjEzNDQ1MjEyMzIiLCJwYXNzd29yZCI6IjEzNDQ1MjEyMzIiLCJuYW1lIjoiVXRpbGl0eSIsInBlcm1pc3Npb25Hcm91cE5hbWUiOiJVdGlsaXR5IiwiZW50aXR5R3JvdXAiOlt7Im5hbWUiOiJCdWRoYSBHcm91cCBvZiBJbnN0aXR1dGlvbnMiLCJlbnRpdHlUeXBlIjoiY29sbGVnZSIsImxvZ28iOiJodHRwczovL29raWVkb2tpZS1lcnAtaW1hZ2VzLnMzLmFwLXNvdXRoLTEuYW1hem9uYXdzLmNvbS9CVURIQS8yMDI2LzAyL2xvZ28vZWEyNjQxYWI5ZTY1NmJhNWUwZjctdW5uYW1lZC1yZW1vdmViZy1wcmV2aWV3LnBuZyIsInFhYyI6IkJVREhBIiwiZGlzcGxheU5hbWUiOiJCdWRoYSBHcm91cCBvZiBJbnN0aXR1dGlvbnMiLCJlbnRpdHlJZCI6IjY5OGUxMTUzMTY1ZWFhMDAwZmZkZmY5NCJ9XSwiZW50aXR5IjoiNjk4ZTExNTMxNjVlYWEwMDBmZmRmZjk0Iiwic2Vzc2lvbiI6IjIwMjYtMjcgT2RkIiwic3RhdHVzIjp0cnVlLCJfaWQiOiI2YjBkNDFlNzU4MWMyMTAwMGY2YjE2NTEiLCJ0b2tlblZlcnNpb24iOjMsImlhdCI6MTc5NjAzMDk1MX0.KtXIZDx0NWIUxkNLYCBSiRLcHz0dL98Zr4bHQCHlHVQ";
 let allStudents = [];
 
 function getToken(){ try{ return localStorage.getItem("bgoi_token")||""; }catch(e){ return ""; } }
@@ -439,14 +439,10 @@ function signOut(){
   document.getElementById("token-error").style.display="none";
 }
 
-// Auto-login if token saved
+// Auto-launch directly
 (function init(){
-  const saved = getToken();
-  if(saved){
-    token = saved;
-    document.getElementById("token-screen").style.display="none";
-    document.getElementById("app").style.display="block";
-    loadData();
-  }
+  document.getElementById("token-screen").style.display="none";
+  document.getElementById("app").style.display="block";
+  loadData();
 })();
 </script>
