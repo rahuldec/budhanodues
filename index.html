@@ -176,7 +176,7 @@ body{
 
 /* ── PRINT ── */
 @media print{
-  @page{size:A4 portrait;margin:15mm;}
+  @page{size:A4 portrait;margin:10mm;}
   body{background:white!important;color:black!important;padding:0!important;}
   .toolbar{display:none!important;}
   #token-screen{display:none!important;}
@@ -184,23 +184,28 @@ body{
   .cert{
     max-width:100%!important;width:100%!important;margin:0!important;
     border:none!important;border-radius:0!important;background:white!important;
-    page-break-after:always!important;break-after:page!important;
-    min-height:calc(297mm - 30mm)!important;
+    break-inside:avoid!important;
+    height:calc((297mm - 20mm) / 2)!important;
     display:flex!important;flex-direction:column!important;
+    border-bottom:1px dashed #ccc!important;
   }
-  .cert:last-child{page-break-after:avoid!important;break-after:avoid!important;}
+  .cert:nth-child(even){
+    page-break-after:always!important;break-after:page!important;
+    border-bottom:none!important;
+  }
+  .cert:last-child{page-break-after:avoid!important;break-after:avoid!important;border-bottom:none!important;}
   .cert-top{border-bottom:2px solid #c94a0a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-  .cert-logo{width:80px!important;height:80px!important;}
-  .cert-inst-name{font-size:26px!important;}
-  .cert-title{font-size:24px!important;color:#c94a0a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-  .cert-para{font-size:16px!important;}
-  .cert-body{padding:28px 32px 32px!important;flex:1!important;}
+  .cert-logo{width:60px!important;height:60px!important;}
+  .cert-inst-name{font-size:20px!important;}
+  .cert-title{font-size:18px!important;color:#c94a0a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .cert-para{font-size:13px!important;}
+  .cert-body{padding:16px 24px 20px!important;flex:1!important;}
   .cert-fields{
     grid-template-columns:1fr 1fr 1fr!important;
     background:#f9f8f5!important;
     -webkit-print-color-adjust:exact;print-color-adjust:exact;
   }
-  .cert-field span{font-size:15px!important;}
+  .cert-field span{font-size:13px!important;}
   .no-dues-stamp{border-color:#0a7a4a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .no-dues-stamp-text{color:#0a7a4a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 }
