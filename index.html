@@ -535,13 +535,10 @@ async function loadData(){
     if(!res.ok) throw new Error("API error "+res.status);
     const data = await res.json();
 
-    // Filter: student must have been billed something (totalDemand > 0)
-    // AND have cleared all dues (totalDue = 0)
+    // Filter: no pending dues (totalDue = 0)
     allStudents = (Array.isArray(data) ? data : []).filter(s=>{
       const dd = s.dueDemand||[];
       if(!dd.length) return false;
-      const totalDemand = dd.reduce((a,d)=>a+(d.demand||0),0);
-      if(totalDemand === 0) return false;
       const totalDue = dd.reduce((a,d)=>a+(d.dueAmount||0),0);
       return totalDue === 0;
     }).map(s=>({
