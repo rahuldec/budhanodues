@@ -270,6 +270,19 @@ body{
 .cert-sig{text-align:center;}
 .cert-sig-line{width:110px;border-bottom:1px solid var(--border);height:24px;margin:0 auto 4px;}
 .cert-sig-label{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--fg3);}
+.cert-collected-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--green-bg);color:var(--green);
+  border:1px solid var(--green);border-radius:5px;
+  padding:3px 10px;font-size:11px;font-weight:700;letter-spacing:.04em;
+  margin-left:auto;
+}
+@media print{
+  .cert-collected-badge{
+    background:#edfaf4!important;color:#0a7a4a!important;
+    border-color:#0a7a4a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+}
 
 /* ── PRINT ── */
 @media print{
@@ -330,6 +343,11 @@ body{
       <select id="f-batch"  onchange="applyFilters()"><option value="">All Batches</option></select>
       <select id="f-section" onchange="applyFilters()"><option value="">All Sections</option></select>
       <button class="btn-load" id="btn-refresh" onclick="loadData()">↻ Refresh</button>
+    </div>
+    <div class="reg-filter-btns" id="cert-status-filter">
+      <button class="reg-filter-btn active" id="csf-all"       onclick="setCertStatusFilter('all')">All</button>
+      <button class="reg-filter-btn"        id="csf-pending"   onclick="setCertStatusFilter('pending')">Pending</button>
+      <button class="reg-filter-btn"        id="csf-collected" onclick="setCertStatusFilter('collected')">Collected</button>
     </div>
     <button class="btn-secondary" onclick="signOut()">Sign out</button>
     <div class="print-hint" id="print-hint">Press <kbd>Cmd+P</kbd> / <kbd>Ctrl+P</kbd> to print</div>
@@ -440,6 +458,7 @@ function makeCert(s){
       </div>
       <div class="cert-footer">
         <div class="cert-date">Date of Issue: ${TODAY}</div>
+        ${collected[s.regNo]?'<span class="cert-collected-badge">✓ Certificate Collected</span>':''}
         <div class="cert-sig"><div class="cert-sig-line"></div><div class="cert-sig-label">Accounts Officer</div></div>
         <div class="cert-sig"><div class="cert-sig-line"></div><div class="cert-sig-label">Principal</div></div>
       </div>
@@ -464,16 +483,27 @@ function populateFilters(students){
   sel("f-section",sections);
 }
 
+let certStatusFilter = "all";
+function setCertStatusFilter(f){
+  certStatusFilter = f;
+  ["all","pending","collected"].forEach(x=>
+    document.getElementById("csf-"+x).classList.toggle("active", x===f));
+  applyFilters();
+}
+
 function applyFilters(){
   const course = document.getElementById("f-course").value;
   const batch  = document.getElementById("f-batch").value;
   const sec    = document.getElementById("f-section").value;
 
-  const filtered = allStudents.filter(s=>
-    (!course || s.course===course) &&
-    (!batch  || s.batch===batch)   &&
-    (!sec    || s.section===sec)
-  );
+  const filtered = allStudents.filter(s=>{
+    if(!course || s.course===course){}else return false;
+    if(!batch  || s.batch===batch){}else return false;
+    if(!sec    || s.section===sec){}else return false;
+    if(certStatusFilter==="pending"   &&  collected[s.regNo]) return false;
+    if(certStatusFilter==="collected" && !collected[s.regNo]) return false;
+    return true;
+  });
 
   document.getElementById("cert-count").textContent = filtered.length + " certificates";
   const list = document.getElementById("cert-list");
@@ -587,6 +617,7 @@ function signOut(){
   document.getElementById("token-screen").style.display="none";
   document.getElementById("app").style.display="block";
   loadData();
+  loadCollected();
 })();
 
 // ── Digital Register ──────────────────────────────────────────────
@@ -601,7 +632,8 @@ async function loadCollected(){
     const d = await r.json();
     collected = d || {};
   } catch(e){ collected={}; }
-  document.getElementById("reg-loading").style.display="none";
+  const rl = document.getElementById("reg-loading");
+  if(rl) rl.style.display="none";
   updateRegCounter();
 }
 
@@ -749,6 +781,8 @@ function switchView(v){
     selectedNos.clear();
     populateRegFilters();
     loadCollected().then(renderRegister);
+  } else {
+    loadCollected().then(()=>applyFilters());
   }
 }
 </script>
