@@ -535,13 +535,13 @@ async function loadData(){
     if(!res.ok) throw new Error("API error "+res.status);
     const data = await res.json();
 
-    // Filter: Q3 must have demand > 0, AND total dueAmount across ALL quarters = 0
+    // Filter: student must have been billed something (totalDemand > 0)
+    // AND have cleared all dues (totalDue = 0)
     allStudents = (Array.isArray(data) ? data : []).filter(s=>{
       const dd = s.dueDemand||[];
-      const q3 = dd.filter(d=>d.installment==="Quarter 3");
-      if(!q3.length) return false;
-      const q3Demand = q3.reduce((a,d)=>a+(d.demand||0),0);
-      if(q3Demand === 0) return false;
+      if(!dd.length) return false;
+      const totalDemand = dd.reduce((a,d)=>a+(d.demand||0),0);
+      if(totalDemand === 0) return false;
       const totalDue = dd.reduce((a,d)=>a+(d.dueAmount||0),0);
       return totalDue === 0;
     }).map(s=>({
