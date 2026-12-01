@@ -154,6 +154,28 @@ body{
 .btn-mark.done{background:var(--green-bg);color:var(--green);border:1px solid var(--green);}
 .btn-mark:disabled{opacity:.5;cursor:not-allowed;}
 #reg-loading{color:var(--fg3);font-size:13px;padding:16px 0;}
+
+/* Bulk action bar */
+.bulk-bar{
+  display:none;align-items:center;gap:12px;
+  background:var(--accent);color:#fff;
+  padding:10px 16px;border-radius:8px;margin-bottom:12px;font-size:13px;
+}
+.bulk-bar.visible{display:flex;}
+.bulk-bar-label{flex:1;font-weight:600;}
+.btn-bulk{
+  background:#fff;color:var(--accent);border:none;border-radius:5px;
+  padding:5px 14px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.btn-bulk-clear{
+  background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:5px;
+  padding:5px 12px;font-size:12px;cursor:pointer;
+}
+
+/* Checkbox column */
+.reg-table th:first-child,.reg-table td:first-child{width:36px;padding-right:4px;}
+.reg-cb{width:15px;height:15px;cursor:pointer;accent-color:var(--accent);}
+
 @media print{#register-view{display:none!important;}}
 
 /* Loading */
@@ -319,10 +341,16 @@ body{
       </div>
       <input class="reg-search" id="reg-search" type="text" placeholder="Search name or roll no…" oninput="renderRegister()">
     </div>
+    <div class="bulk-bar" id="bulk-bar">
+      <span class="bulk-bar-label" id="bulk-label">0 selected</span>
+      <button class="btn-bulk" onclick="bulkMarkCollected()">✓ Mark All Collected</button>
+      <button class="btn-bulk-clear" onclick="clearSelection()">Clear</button>
+    </div>
     <div id="reg-loading">Loading…</div>
     <div class="reg-table-wrap">
       <table class="reg-table" id="reg-table">
         <thead><tr>
+          <th><input type="checkbox" class="reg-cb" id="cb-all" onclick="toggleSelectAll(this)"></th>
           <th>#</th><th>Name</th><th>Roll No.</th><th>Programme</th><th>Year</th><th>Section</th><th>Status</th>
         </tr></thead>
         <tbody id="reg-body"></tbody>
@@ -587,6 +615,8 @@ function setRegFilter(f){
   renderRegister();
 }
 
+let selectedNos = new Set();
+
 function renderRegister(){
   const q = (document.getElementById("reg-search").value||"").toLowerCase();
   let rows = allStudents.filter(s=>{
@@ -598,7 +628,10 @@ function renderRegister(){
   const tbody = document.getElementById("reg-body");
   tbody.innerHTML = rows.map((s,i)=>{
     const done = !!collected[s.regNo];
+    const rno = s.regNo.replace(/'/g,"\\'");
+    const checked = selectedNos.has(s.regNo) ? "checked" : "";
     return `<tr class="${done?'collected':''}">
+      <td><input type="checkbox" class="reg-cb row-cb" ${checked} onchange="onRowCheck('${rno}',this)"></td>
       <td>${i+1}</td>
       <td>${s.name.trim()}</td>
       <td style="font-family:monospace;font-size:12px">${s.regNo}</td>
@@ -606,10 +639,58 @@ function renderRegister(){
       <td>${s.batch}</td>
       <td>${s.section}</td>
       <td><button class="btn-mark ${done?'done':'pending'}"
-        onclick="toggleCollected('${s.regNo.replace(/'/g,"\\'")}',this)">
+        onclick="toggleCollected('${rno}',this)">
         ${done?"✓ Collected":"Mark Collected"}</button></td>
     </tr>`;
   }).join("");
+  updateBulkBar();
+}
+
+function onRowCheck(regNo, cb){
+  if(cb.checked) selectedNos.add(regNo); else selectedNos.delete(regNo);
+  updateBulkBar();
+}
+
+function toggleSelectAll(masterCb){
+  const cbs = document.querySelectorAll(".row-cb");
+  cbs.forEach(cb=>{
+    cb.checked = masterCb.checked;
+    const regNo = cb.closest("tr").querySelector("td:nth-child(4)").textContent.trim();
+    if(masterCb.checked) selectedNos.add(regNo); else selectedNos.delete(regNo);
+  });
+  updateBulkBar();
+}
+
+function updateBulkBar(){
+  const bar = document.getElementById("bulk-bar");
+  const n = selectedNos.size;
+  bar.classList.toggle("visible", n>0);
+  document.getElementById("bulk-label").textContent = `${n} student${n===1?'':'s'} selected`;
+}
+
+async function bulkMarkCollected(){
+  if(!selectedNos.size) return;
+  const btn = document.querySelector(".btn-bulk");
+  btn.disabled = true;
+  btn.textContent = "Saving…";
+  const patch = {};
+  selectedNos.forEach(r=>{ patch[r]=true; });
+  try{
+    await fetch(DB_URL + ".json", {method:"PATCH", body:JSON.stringify(patch)});
+    selectedNos.forEach(r=>{ collected[r]=true; });
+    selectedNos.clear();
+    document.getElementById("cb-all").checked = false;
+  } catch(e){ alert("Network error — try again."); }
+  btn.disabled=false; btn.textContent="✓ Mark All Collected";
+  updateRegCounter();
+  renderRegister();
+}
+
+function clearSelection(){
+  selectedNos.clear();
+  document.querySelectorAll(".row-cb").forEach(cb=>cb.checked=false);
+  document.getElementById("cb-all").checked=false;
+  updateBulkBar();
 }
 
 function switchView(v){
@@ -620,7 +701,11 @@ function switchView(v){
   document.getElementById("empty").style.display = v==="certs"?"":"none";
   document.getElementById("register-view").style.display = v==="register"?"block":"none";
   document.getElementById("print-hint").style.display = v==="certs"?"":"none";
+  // hide/show toolbar filters
+  const filtersEl = document.querySelector(".filters");
+  if(filtersEl) filtersEl.style.display = v==="certs"?"":"none";
   if(v==="register"){
+    selectedNos.clear();
     loadCollected().then(renderRegister);
   }
 }
