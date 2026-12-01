@@ -96,6 +96,66 @@ body{
 .print-hint{font-size:12px;color:var(--fg3);margin-left:auto;white-space:nowrap;}
 .print-hint kbd{background:var(--border);border-radius:3px;padding:1px 5px;font-size:11px;font-family:monospace;}
 
+/* ── View tabs ── */
+.view-tabs{display:flex;gap:4px;margin-left:auto;}
+.view-tab{
+  background:none;border:1px solid var(--border);border-radius:6px;
+  padding:6px 14px;font-size:12px;font-weight:500;color:var(--fg3);cursor:pointer;
+  transition:background .15s,color .15s,border-color .15s;white-space:nowrap;
+}
+.view-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.view-tab:not(.active):hover{border-color:var(--accent);color:var(--accent);}
+
+/* ── Register view ── */
+#register-view{display:none;padding-top:20px;}
+.reg-header{
+  display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;
+}
+.reg-counter{
+  background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:10px 18px;display:flex;align-items:center;gap:10px;
+}
+.reg-counter-num{font-size:22px;font-weight:700;color:var(--green);}
+.reg-counter-label{font-size:12px;color:var(--fg3);line-height:1.4;}
+.reg-filter-btns{display:flex;gap:6px;}
+.reg-filter-btn{
+  background:none;border:1px solid var(--border);border-radius:6px;
+  padding:5px 12px;font-size:12px;color:var(--fg3);cursor:pointer;
+}
+.reg-filter-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.reg-search{
+  background:var(--bg);border:1px solid var(--border);border-radius:6px;
+  padding:6px 12px;font-size:13px;color:var(--fg);outline:none;
+  font-family:'Inter',sans-serif;min-width:200px;margin-left:auto;
+}
+.reg-search:focus{border-color:var(--accent);}
+.reg-table-wrap{overflow-x:auto;}
+.reg-table{
+  width:100%;border-collapse:collapse;font-size:13px;
+  background:var(--surface);border-radius:8px;overflow:hidden;
+  border:1px solid var(--border);
+}
+.reg-table th{
+  background:var(--bg);font-size:10px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--fg3);font-weight:600;padding:10px 14px;text-align:left;
+  border-bottom:1px solid var(--border);
+}
+.reg-table td{
+  padding:10px 14px;border-bottom:1px solid var(--border);color:var(--fg);
+  vertical-align:middle;
+}
+.reg-table tr:last-child td{border-bottom:none;}
+.reg-table tr.collected td{color:var(--fg3);}
+.btn-mark{
+  padding:4px 12px;border-radius:5px;font-size:11px;font-weight:600;
+  border:none;cursor:pointer;white-space:nowrap;transition:background .15s,opacity .15s;
+}
+.btn-mark.pending{background:var(--accent);color:#fff;}
+.btn-mark.done{background:var(--green-bg);color:var(--green);border:1px solid var(--green);}
+.btn-mark:disabled{opacity:.5;cursor:not-allowed;}
+#reg-loading{color:var(--fg3);font-size:13px;padding:16px 0;}
+@media print{#register-view{display:none!important;}}
+
 /* Loading */
 #loading{
   text-align:center;padding:60px 16px;color:var(--fg3);font-size:14px;
@@ -235,12 +295,40 @@ body{
       <button class="btn-load" id="btn-refresh" onclick="loadData()">↻ Refresh</button>
     </div>
     <button class="btn-secondary" onclick="signOut()">Sign out</button>
-    <div class="print-hint">Press <kbd>Cmd+P</kbd> / <kbd>Ctrl+P</kbd> to print</div>
+    <div class="view-tabs">
+      <button class="view-tab active" id="tab-certs" onclick="switchView('certs')">Certificates</button>
+      <button class="view-tab" id="tab-register" onclick="switchView('register')">Register</button>
+    </div>
+    <div class="print-hint" id="print-hint">Press <kbd>Cmd+P</kbd> / <kbd>Ctrl+P</kbd> to print</div>
   </div>
 
   <div id="loading"><div class="spinner"></div>Fetching live fee report…</div>
   <div id="empty"></div>
   <div class="cert-list" id="cert-list"></div>
+
+  <div id="register-view">
+    <div class="reg-header">
+      <div class="reg-counter">
+        <div class="reg-counter-num" id="reg-collected-count">0</div>
+        <div class="reg-counter-label">of <span id="reg-total-count">0</span><br>collected</div>
+      </div>
+      <div class="reg-filter-btns">
+        <button class="reg-filter-btn active" id="rf-all" onclick="setRegFilter('all')">All</button>
+        <button class="reg-filter-btn" id="rf-pending" onclick="setRegFilter('pending')">Pending</button>
+        <button class="reg-filter-btn" id="rf-collected" onclick="setRegFilter('collected')">Collected</button>
+      </div>
+      <input class="reg-search" id="reg-search" type="text" placeholder="Search name or roll no…" oninput="renderRegister()">
+    </div>
+    <div id="reg-loading">Loading…</div>
+    <div class="reg-table-wrap">
+      <table class="reg-table" id="reg-table">
+        <thead><tr>
+          <th>#</th><th>Name</th><th>Roll No.</th><th>Programme</th><th>Year</th><th>Section</th><th>Status</th>
+        </tr></thead>
+        <tbody id="reg-body"></tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -452,4 +540,88 @@ function signOut(){
   document.getElementById("app").style.display="block";
   loadData();
 })();
+
+// ── Digital Register ──────────────────────────────────────────────
+const DB_URL = "https://budha-b9f36-default-rtdb.firebaseio.com/collected";
+let collected = {};   // {regNo: true}
+let regFilter = "all";
+let currentView = "certs";
+
+async function loadCollected(){
+  try{
+    const r = await fetch(DB_URL + ".json");
+    const d = await r.json();
+    collected = d || {};
+  } catch(e){ collected={}; }
+  document.getElementById("reg-loading").style.display="none";
+  updateRegCounter();
+}
+
+async function toggleCollected(regNo, btn){
+  btn.disabled = true;
+  const isNow = !collected[regNo];
+  try{
+    if(isNow){
+      await fetch(`${DB_URL}/${encodeURIComponent(regNo)}.json`, {method:"PUT", body:"true"});
+      collected[regNo] = true;
+    } else {
+      await fetch(`${DB_URL}/${encodeURIComponent(regNo)}.json`, {method:"DELETE"});
+      delete collected[regNo];
+    }
+  } catch(e){ alert("Network error — try again."); btn.disabled=false; return; }
+  updateRegCounter();
+  renderRegister();
+}
+
+function updateRegCounter(){
+  const total = allStudents.length;
+  const done = Object.keys(collected).length;
+  document.getElementById("reg-collected-count").textContent = done;
+  document.getElementById("reg-total-count").textContent = total;
+}
+
+function setRegFilter(f){
+  regFilter = f;
+  ["all","pending","collected"].forEach(x=>
+    document.getElementById("rf-"+x).classList.toggle("active", x===f));
+  renderRegister();
+}
+
+function renderRegister(){
+  const q = (document.getElementById("reg-search").value||"").toLowerCase();
+  let rows = allStudents.filter(s=>{
+    if(regFilter==="pending" && collected[s.regNo]) return false;
+    if(regFilter==="collected" && !collected[s.regNo]) return false;
+    if(q && !s.name.toLowerCase().includes(q) && !s.regNo.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const tbody = document.getElementById("reg-body");
+  tbody.innerHTML = rows.map((s,i)=>{
+    const done = !!collected[s.regNo];
+    return `<tr class="${done?'collected':''}">
+      <td>${i+1}</td>
+      <td>${s.name.trim()}</td>
+      <td style="font-family:monospace;font-size:12px">${s.regNo}</td>
+      <td>${shortCourse(s.course)}</td>
+      <td>${s.batch}</td>
+      <td>${s.section}</td>
+      <td><button class="btn-mark ${done?'done':'pending'}"
+        onclick="toggleCollected('${s.regNo.replace(/'/g,"\\'")}',this)">
+        ${done?"✓ Collected":"Mark Collected"}</button></td>
+    </tr>`;
+  }).join("");
+}
+
+function switchView(v){
+  currentView = v;
+  document.getElementById("tab-certs").classList.toggle("active", v==="certs");
+  document.getElementById("tab-register").classList.toggle("active", v==="register");
+  document.getElementById("cert-list").style.display = v==="certs"?"":"none";
+  document.getElementById("empty").style.display = v==="certs"?"":"none";
+  document.getElementById("register-view").style.display = v==="register"?"block":"none";
+  document.getElementById("print-hint").style.display = v==="certs"?"":"none";
+  if(v==="register"){
+    loadCollected().then(renderRegister);
+  }
+}
 </script>
